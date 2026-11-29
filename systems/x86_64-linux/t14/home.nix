@@ -4,6 +4,8 @@
   ...
 }:
 {
+  imports = [ ./nvim.nix ];
+
   home.username = "pn";
   home.homeDirectory = "/home/pn";
 
