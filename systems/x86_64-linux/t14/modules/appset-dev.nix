@@ -8,7 +8,7 @@
     python3
     python3Packages.pip
     nodejs
-    nixfmt-rfc-style
+    nixfmt
   ];
 
   virtualisation.docker.enable = true;
