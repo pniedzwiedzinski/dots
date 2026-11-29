@@ -1,5 +1,5 @@
-{...}: {
-  services.openssh.settings.AllowUsers = ["git"];
+{ ... }: {
+  services.openssh.settings.AllowUsers = [ "git" ];
   users.users.git = {
     isNormalUser = true;
     home = "/srv/git";

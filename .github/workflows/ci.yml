@@ -26,12 +26,14 @@ jobs:
           extra_nix_config: |
             accept-flake-config = true
 
-      # Evaluation only: the deploy-rs checks reference every host's system
-      # closure, so building them would duplicate the build-hosts matrix.
+      # Do not add --no-build: snowfall-lib reads its own source with readDir,
+      # which needs that source realised in the store, and --no-build leaves
+      # it missing on a fresh runner. The flake defines no checks to build, so
+      # this still only evaluates; host builds run in the matrix below.
       - name: "Evaluate flake ✅"
         run: |
           export NIXPKGS_ALLOW_UNFREE=1
-          nix flake check --impure --all-systems --no-build
+          nix flake check --impure --all-systems
 
   build-hosts:
     name: "Build ${{ matrix.host }}"

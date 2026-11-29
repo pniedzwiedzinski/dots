@@ -80,6 +80,12 @@
     };
   };
 
+  # NixOS 26.05 enables systemd in stage 1 by default, which does not support
+  # postDeviceCommands. Keep the scripted initrd so the root rollback below
+  # behaves exactly as before; migrating it to boot.initrd.systemd.services
+  # needs a separate, tested change (a broken initrd leaves srv3 unbootable).
+  boot.initrd.systemd.enable = false;
+
   boot.initrd.postDeviceCommands = lib.mkAfter ''
     mkdir /mnt
     mount -o subvol=/ /dev/sda3 /mnt

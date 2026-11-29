@@ -1,0 +1,3 @@
+# Store and check out text files with LF on every platform (Nix, shell scripts
+# and nixfmt all expect LF; CRLF commits from Windows broke the format check).
+* text=auto eol=lf
