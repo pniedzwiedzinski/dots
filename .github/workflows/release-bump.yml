@@ -1,0 +1,153 @@
+name: "NixOS release bump"
+
+# Opens a PR moving nixpkgs (nixos-YY.MM) and home-manager (release-YY.MM)
+# to the newest NixOS release. CI on that PR builds every host; the PR is
+# never auto-merged.
+#
+# The source of truth is the nixpkgs release tag (e.g. "26.05"). It is only
+# created when a release is officially published, unlike the nixos-YY.MM
+# branch, which appears at branch-off ("YY.MM-beta" tags are ignored).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1" # weekly, Monday 06:00 UTC (the check itself is cheap)
+
+permissions:
+  contents: read
+
+env:
+  MIN_RELEASE_AGE_DAYS: 14
+
+jobs:
+  bump:
+    name: "Check for a new NixOS release"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "Detect release 🔍"
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          current=$(sed -nE 's#.*github:nixos/nixpkgs/nixos-([0-9]{2}\.[0-9]{2})".*#\1#Ip' flake.nix)
+          if [[ ! "$current" =~ ^[0-9]{2}\.[0-9]{2}$ ]]; then
+            echo "::error file=flake.nix::Cannot find a nixpkgs nixos-YY.MM input URL"
+            exit 1
+          fi
+
+          latest=$(git ls-remote --tags --refs https://github.com/NixOS/nixpkgs \
+            | sed -nE 's#^.*refs/tags/([0-9]{2}\.[0-9]{2})$#\1#p' \
+            | sort -V | tail -n 1)
+          if [[ ! "$latest" =~ ^[0-9]{2}\.[0-9]{2}$ ]]; then
+            echo "::error::Cannot determine the latest nixpkgs release tag"
+            exit 1
+          fi
+
+          echo "Current: $current, latest release: $latest"
+          echo "bump=false" >> "$GITHUB_OUTPUT"
+
+          newest=$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)
+          if [[ "$latest" == "$current" || "$newest" != "$latest" ]]; then
+            echo "Already on the latest release."
+            exit 0
+          fi
+
+          # Release date = tagger date of the annotated tag (commit date otherwise).
+          read -r obj_type obj_sha < <(gh api "repos/NixOS/nixpkgs/git/ref/tags/$latest" \
+            --jq '.object.type + " " + .object.sha')
+          if [[ "$obj_type" == "tag" ]]; then
+            released=$(gh api "repos/NixOS/nixpkgs/git/tags/$obj_sha" --jq '.tagger.date')
+          else
+            released=$(gh api "repos/NixOS/nixpkgs/git/commits/$obj_sha" --jq '.committer.date')
+          fi
+          age_days=$(( ($(date +%s) - $(date -d "$released" +%s)) / 86400 ))
+          echo "Release $latest published $released ($age_days days ago)"
+          if (( age_days < MIN_RELEASE_AGE_DAYS )); then
+            echo "Waiting until the release is $MIN_RELEASE_AGE_DAYS days old."
+            exit 0
+          fi
+
+          if ! git ls-remote --exit-code --heads https://github.com/nix-community/home-manager "release-$latest" > /dev/null; then
+            echo "Waiting for home-manager branch release-$latest."
+            exit 0
+          fi
+
+          # Never overwrite a bump branch that may already contain manual fixes.
+          branch="release-bump/nixos-$latest"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "Branch $branch already exists; leaving it untouched."
+            exit 0
+          fi
+
+          {
+            echo "bump=true"
+            echo "current=$current"
+            echo "latest=$latest"
+            echo "branch=$branch"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: "Install Nix ❄️"
+        if: steps.detect.outputs.bump == 'true'
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      - name: "Bump flake inputs ⬆️"
+        if: steps.detect.outputs.bump == 'true'
+        env:
+          CURRENT: ${{ steps.detect.outputs.current }}
+          LATEST: ${{ steps.detect.outputs.latest }}
+        run: |
+          set -euo pipefail
+          old="${CURRENT//./\\.}"
+          sed -i -E \
+            -e "s#(github:nixos/nixpkgs/nixos-)${old}\"#\1${LATEST}\"#I" \
+            -e "s#(github:nix-community/home-manager/release-)${old}\"#\1${LATEST}\"#I" \
+            flake.nix
+
+          for pattern in "nixpkgs/nixos-$LATEST\"" "home-manager/release-$LATEST\""; do
+            if ! grep -qiF "$pattern" flake.nix; then
+              echo "::error file=flake.nix::Failed to update input to $pattern"
+              exit 1
+            fi
+          done
+
+          # Re-locks only the inputs whose URL changed.
+          nix flake lock
+          git diff --stat
+
+      - name: "GitHub App token 🔑"
+        if: steps.detect.outputs.bump == 'true'
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - name: "Open PR 📬"
+        if: steps.detect.outputs.bump == 'true'
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: ${{ steps.detect.outputs.branch }}
+          add-paths: |
+            flake.nix
+            flake.lock
+          commit-message: "flake: NixOS ${{ steps.detect.outputs.current }} -> ${{ steps.detect.outputs.latest }}"
+          title: "NixOS ${{ steps.detect.outputs.current }} -> ${{ steps.detect.outputs.latest }}"
+          labels: |
+            release-upgrade
+            dependencies
+          body: |
+            Automated NixOS release bump: `nixos-${{ steps.detect.outputs.current }}` → `nixos-${{ steps.detect.outputs.latest }}`
+            (nixpkgs and home-manager).
+
+            **Not auto-merged.** CI builds every host; fix any failures on this branch
+            (this workflow never overwrites an existing bump branch).
+
+            Before merging:
+            - [ ] Read the release notes (backward-incompatible changes): https://nixos.org/manual/nixos/stable/release-notes
+            - [ ] All host builds are green
+            - [ ] After merge: deploy `srv2` manually (it has `autoUpgrade` disabled)

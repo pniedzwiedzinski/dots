@@ -2,87 +2,102 @@ name: "CI"
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   flake-check:
     name: "Flake check"
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: wimpysworld/nothing-but-nix@main
-
-      - name: "QEMU binfmt (aarch64) 🐧"
-        run: sudo docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: "Install Nix ❄️"
-        uses: cachix/install-nix-action@v31
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         with:
           extra_nix_config: |
             accept-flake-config = true
-            extra-platforms = aarch64-linux
 
+      # Evaluation only: the deploy-rs checks reference every host's system
+      # closure, so building them would duplicate the build-hosts matrix.
       - name: "Evaluate flake ✅"
         run: |
           export NIXPKGS_ALLOW_UNFREE=1
-          nix flake check --impure --all-systems
+          nix flake check --impure --all-systems --no-build
 
   build-hosts:
     name: "Build ${{ matrix.host }}"
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
     strategy:
       fail-fast: false
       matrix:
         host: [t14, srv2, srv3, srv5, backup]
     steps:
-      - uses: actions/checkout@v4
-      - uses: wimpysworld/nothing-but-nix@main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: wimpysworld/nothing-but-nix@b2574ec1cf1462bee0a34de0fb6ff11ad3c43cb2 # v12
 
       - name: "QEMU binfmt (aarch64) 🐧"
         if: matrix.host == 'srv2'
         run: sudo docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
 
       - name: "Install Nix ❄️"
-        uses: cachix/install-nix-action@v31
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         with:
           extra_nix_config: |
             accept-flake-config = true
             extra-platforms = aarch64-linux
 
       - name: "Cachix ⚡"
-        uses: cachix/cachix-action@v16
+        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
         with:
           name: pn
-          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+          # Empty for Dependabot PRs: the cache is then read-only.
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
 
       - name: "Build ${{ matrix.host }} 🔧"
         run: |
           export NIXPKGS_ALLOW_UNFREE=1
-          nix build --impure .#deploy.nodes.${{ matrix.host }}.profiles.system.path
+          nix build --impure --print-build-logs ".#deploy.nodes.${{ matrix.host }}.profiles.system.path"
 
   format:
     name: "Formatting (nixfmt)"
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: "Install Nix ❄️"
-        uses: cachix/install-nix-action@v31
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
 
       - name: "Check Nix formatting 🎨"
         run: |
-          FILES=$(git ls-files '*.nix' | grep -v 'hardware-configuration.nix' | grep -v 'docker-compose.nix')
-          if [ -z "$FILES" ]; then
+          mapfile -t FILES < <(git ls-files '*.nix' | grep -v -e 'hardware-configuration.nix' -e 'docker-compose.nix')
+          if [[ ${#FILES[@]} -eq 0 ]]; then
             echo "No Nix files found"; exit 0
           fi
-          nix run nixpkgs#nixfmt-rfc-style -- --check $FILES
+          # Formatter version follows the flake's locked nixpkgs.
+          nix run --inputs-from . nixpkgs#nixfmt -- --check "${FILES[@]}"
+
+  # Single required status check for the branch ruleset, so the ruleset does
+  # not need updating when hosts are added or removed from the matrix.
+  ci-ok:
+    name: "CI OK"
+    if: always()
+    needs: [flake-check, build-hosts, format]
+    runs-on: ubuntu-latest
+    steps:
+      - name: "All jobs passed"
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == "success" ]] || exit 1
+          done
