@@ -33,12 +33,13 @@ in
         };
       })
       (lib.mkIf (cfg.mode == "server") {
-        services.journald.remote = {
-          enable = true;
-          listen = "http";
-        };
+        # Plain HTTP over Tailscale: since NixOS 26.11 systemd is built without
+        # GnuTLS, so journal-remote only listens on HTTP (option `listen` removed).
+        services.journald.remote.enable = true;
 
-        networking.firewall.interfaces."tailscale0".allowedTCPPorts = [ 19532 ];
+        networking.firewall.interfaces."tailscale0".allowedTCPPorts = [
+          config.services.journald.remote.port
+        ];
       })
     ]
   );

@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ ... }:
 {
   fileSystems."/persist" = {
     device = "/dev/disk/by-label/data";
@@ -80,37 +80,11 @@
     };
   };
 
-  # NixOS 26.05 enables systemd in stage 1 by default, which does not support
-  # postDeviceCommands. Keep the scripted initrd so the root rollback below
-  # behaves exactly as before; migrating it to boot.initrd.systemd.services
-  # needs a separate, tested change (a broken initrd leaves srv3 unbootable).
-  boot.initrd.systemd.enable = false;
-
-  boot.initrd.postDeviceCommands = lib.mkAfter ''
-    mkdir /mnt
-    mount -o subvol=/ /dev/sda3 /mnt
-
-    echo "Archive old root"
-    if [[ -e /mnt/root ]]; then
-      mkdir -p /mnt/old_roots
-      timestamp=$(date --date="@$(stat -c %Y /mnt/root)" "+%Y-%m-%-d_%H:%M:%S")
-      mv /mnt/root "/mnt/old_roots/$timestamp"
-    fi
-
-    echo "Restoring blank /root subvolume"
-    btrfs subvolume snapshot /mnt/root-blank /mnt/root
-
-    echo "Deleting old roots"
-    for i in $(find /mnt/old_roots/ -maxdepth 1 -mtime +30); do
-      btrfs subvolume list -o "$i" | cut -f9 -d' ' |
-      while read subvolume; do
-        echo "Deleting /$subvolume subvolume"
-        btrfs subvolume delete "/mnt/$subvolume"
-      done &&
-      echo "Deleting /root subvolume" &&
-      btrfs subvolume delete "$i"
-    done
-
-    umount /mnt
-  '';
+  # Reset / to the blank snapshot on every boot (systemd stage 1). This
+  # replaces the scripted-initrd postDeviceCommands removed in NixOS 26.11;
+  # disko's partition label is the same partition as the former /dev/sda3.
+  dots.btrfsRootRollback = {
+    enable = true;
+    device = "/dev/disk/by-partlabel/disk-main-root";
+  };
 }

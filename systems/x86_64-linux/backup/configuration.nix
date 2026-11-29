@@ -29,6 +29,9 @@
   networking.hostId = "5819a9e0";
 
   boot.supportedFilesystems = [ "zfs" ];
+  # Recommended by NixOS (default from 26.11 on): only import pools last used
+  # by this host (fixed hostId above), reducing the risk of data loss.
+  boot.zfs.forceImportRoot = false;
 
   services.zfs.autoScrub = {
     enable = true;

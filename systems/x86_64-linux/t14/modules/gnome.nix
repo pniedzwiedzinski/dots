@@ -132,7 +132,8 @@ in
     gnome-boxes
     file-roller
     thunderbird
-    gnomeExtensions.hibernate-status-button
+    # hibernate-status-button was removed in 26.11; closest replacement.
+    gnomeExtensions.hibernate-power-menu
     gnomeExtensions.caffeine
     #brave #specified in home.nix
     (pkgs.brave.overrideAttrs (oldAttrs: {
