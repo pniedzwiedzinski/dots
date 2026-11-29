@@ -15,6 +15,11 @@ in
     services.grafana = {
       enable = true;
       settings = {
+        # NixOS 26.05 removed the default secret_key. Keep Grafana's previous
+        # built-in (publicly known) default so secrets already encrypted in
+        # the database stay readable; there is no official rotation path.
+        security.secret_key = "SW2YcwTIb9zpOOhoPsMm";
+
         server = {
           http_addr = "0.0.0.0";
           http_port = 3000;

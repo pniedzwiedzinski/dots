@@ -24,7 +24,8 @@
     };
   };
 
-  outputs = inputs:
+  outputs =
+    inputs:
     inputs.snowfall-lib.mkFlake {
       inherit inputs;
       src = ./.;
@@ -42,10 +43,8 @@
         nodes = inputs.self.lib.mkNodes inputs.self.nixosConfigurations;
       };
 
-      checks =
-        builtins.mapAttrs (
-          system: deployLib: deployLib.deployChecks inputs.self.deploy
-        )
-        inputs.deploy-rs.lib;
+      checks = builtins.mapAttrs (
+        system: deployLib: deployLib.deployChecks inputs.self.deploy
+      ) inputs.deploy-rs.lib;
     };
 }

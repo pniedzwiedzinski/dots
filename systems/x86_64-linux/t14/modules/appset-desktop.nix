@@ -3,7 +3,7 @@
   environment.systemPackages = with pkgs; [
     tuba
     yt-dlp
-    wasistlos
+    karere
     telegram-desktop
   ];
 }

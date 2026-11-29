@@ -1,7 +1,9 @@
 # Configuration for my "Media" usb hard drive
-{pkgs, ...}: let
+{ pkgs, ... }:
+let
   mediasync = pkgs.writeShellScriptBin "mediasync" (builtins.readFile ./mediasync);
-in {
+in
+{
   fileSystems."/media" = {
     fsType = "ext4";
     device = "/dev/disk/by-id/wwn-0x50014ee25fca2cb8-part1";
@@ -14,5 +16,5 @@ in {
     ];
   };
 
-  environment.systemPackages = [mediasync];
+  environment.systemPackages = [ mediasync ];
 }

@@ -2,7 +2,8 @@
   inputs,
   pkgs,
   ...
-}: {
+}:
+{
   imports = with inputs; [
     nixos-hardware.nixosModules.lenovo-thinkpad-t14-amd-gen2
     home-manager.nixosModules.default
