@@ -1,9 +1,9 @@
 {
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-25.11";
+      url = "github:nix-community/home-manager/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-index-database.url = "github:nix-community/nix-index-database";
@@ -24,8 +24,7 @@
     };
   };
 
-  outputs =
-    inputs:
+  outputs = inputs:
     inputs.snowfall-lib.mkFlake {
       inherit inputs;
       src = ./.;
@@ -43,9 +42,10 @@
         nodes = inputs.self.lib.mkNodes inputs.self.nixosConfigurations;
       };
 
-      checks = builtins.mapAttrs (
-        system: deployLib: deployLib.deployChecks inputs.self.deploy
-      ) inputs.deploy-rs.lib;
-
+      checks =
+        builtins.mapAttrs (
+          system: deployLib: deployLib.deployChecks inputs.self.deploy
+        )
+        inputs.deploy-rs.lib;
     };
 }

@@ -2,8 +2,7 @@
   config,
   pkgs,
   ...
-}:
-{
+}: {
   home.username = "pn";
   home.homeDirectory = "/home/pn";
 
@@ -15,11 +14,12 @@
       ];
     });
     extensions = [
-      { id = "fjcldmjmjhkklehbacihaiopjklihlgg"; }
+      {id = "fjcldmjmjhkklehbacihaiopjklihlgg";}
     ];
   };
 
   xdg.userDirs = {
+    setSessionVariables = true;
     enable = true;
     documents = "${config.home.homeDirectory}/docs";
     download = "${config.home.homeDirectory}/dwn";
