@@ -27,6 +27,7 @@
       users = [ "pn" ];
     };
     watchdog.enable = true;
+    preSwitchSnapshot.enable = true;
     remoteLogging.enable = true;
     nixGc.enable = true;
     traefik = {
