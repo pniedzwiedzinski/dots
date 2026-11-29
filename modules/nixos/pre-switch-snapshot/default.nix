@@ -40,7 +40,8 @@ let
       fi
 
       mkdir -p "$snapshot_dir"
-      name="$(date -u +%Y%m%dT%H%M%SZ)-$action"
+      # Millisecond precision: back-to-back switches must not collide.
+      name="$(date -u +%Y%m%dT%H%M%S.%3NZ)-$action"
       echo "pre-switch-snapshot: creating $snapshot_dir/$name"
       btrfs subvolume snapshot -r "$subvolume" "$snapshot_dir/$name"
 
