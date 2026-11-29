@@ -10,6 +10,7 @@
     ./network.nix
     ./persist.nix
     ./nginx.nix
+    ./git-server.nix
   ];
 
   disko.devices.disk.main.device = "/dev/sda";

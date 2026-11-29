@@ -1,37 +1,47 @@
-name: update-flake-lock
+name: "Update flake.lock"
+
 on:
-  workflow_dispatch: # allows manual triggering
+  workflow_dispatch:
   schedule:
-    - cron: "0 0 * * 0" # runs weekly on Sunday at 00:00
+    - cron: "0 0 * * 0" # weekly, Sunday 00:00 UTC
+
+permissions:
+  contents: read
 
 jobs:
   lockfile:
+    name: "Update flake.lock"
     runs-on: ubuntu-latest
-    # Uprawnienia wymagane do zatwierdzania i mergowania PR-ów
-    permissions:
-      contents: write
-      pull-requests: write
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@main
-        
-      - name: Update flake.lock
-        id: update
-        uses: DeterminateSystems/update-flake-lock@main
+      # PRs opened with GITHUB_TOKEN do not trigger other workflows, so CI
+      # would never run on them. A GitHub App token does trigger CI.
+      - name: "GitHub App token 🔑"
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          pr-title: "Update flake.lock"
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: "Install Nix ❄️"
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      - name: "Update flake.lock 🔄"
+        id: update
+        uses: DeterminateSystems/update-flake-lock@da03c0f078bc4b2c37ee4f7e072d34bf8f188bb3 # v29
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          pr-title: "flake.lock: Update"
           pr-labels: |
             dependencies
             automated
 
-      - name: Enable Auto-merge
-        # Uruchamiamy ten krok tylko wtedy, gdy PR został faktycznie utworzony (zwrócono jego numer)
+      # Auto-merge waits for the required "CI OK" check from the branch
+      # ruleset; without that ruleset it would merge immediately.
+      - name: "Enable auto-merge 🤖"
         if: steps.update.outputs.pull-request-number != ''
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # Włączamy auto-merge (squash) dla konkretnego numeru PR
-        run: gh pr merge ${{ steps.update.outputs.pull-request-number }} --auto --squash
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ steps.update.outputs.pull-request-number }}
+        run: gh pr merge "$PR_NUMBER" --auto --squash --repo "$GITHUB_REPOSITORY"
