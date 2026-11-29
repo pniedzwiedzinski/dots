@@ -1,0 +1,12 @@
+# Keeps the SHA-pinned GitHub Actions up to date (one grouped PR per month).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
+    labels:
+      - dependencies
