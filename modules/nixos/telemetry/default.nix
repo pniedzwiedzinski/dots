@@ -41,8 +41,6 @@ in
               targets = [
                 "srv3:9100"
                 "backup:9100"
-                "srv2:9100"
-                "srv5:9100"
               ];
             }
           ];

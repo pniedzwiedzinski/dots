@@ -31,9 +31,7 @@ jobs:
       # it missing on a fresh runner. The flake defines no checks to build, so
       # this still only evaluates; host builds run in the matrix below.
       - name: "Evaluate flake ✅"
-        run: |
-          export NIXPKGS_ALLOW_UNFREE=1
-          nix flake check --impure --all-systems
+        run: nix flake check --all-systems
 
   build-hosts:
     name: "Build ${{ matrix.host }}"
@@ -41,21 +39,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        host: [t14, srv2, srv3, srv5, backup]
+        host: [t14, srv3, backup]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Only frees disk space; it downloads a helper binary at runtime, which
+      # can fail transiently. If space really runs out, the build fails anyway.
       - uses: wimpysworld/nothing-but-nix@b2574ec1cf1462bee0a34de0fb6ff11ad3c43cb2 # v12
-
-      - name: "QEMU binfmt (aarch64) 🐧"
-        if: matrix.host == 'srv2'
-        run: sudo docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
+        continue-on-error: true
 
       - name: "Install Nix ❄️"
         uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         with:
           extra_nix_config: |
             accept-flake-config = true
-            extra-platforms = aarch64-linux
 
       - name: "Cachix ⚡"
         uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
@@ -65,9 +61,7 @@ jobs:
           authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
 
       - name: "Build ${{ matrix.host }} 🔧"
-        run: |
-          export NIXPKGS_ALLOW_UNFREE=1
-          nix build --impure --print-build-logs ".#deploy.nodes.${{ matrix.host }}.profiles.system.path"
+        run: nix build --print-build-logs ".#deploy.nodes.${{ matrix.host }}.profiles.system.path"
 
   format:
     name: "Formatting (nixfmt)"
@@ -80,7 +74,7 @@ jobs:
 
       - name: "Check Nix formatting 🎨"
         run: |
-          mapfile -t FILES < <(git ls-files '*.nix' | grep -v -e 'hardware-configuration.nix' -e 'docker-compose.nix')
+          mapfile -t FILES < <(git ls-files '*.nix' | grep -v -e 'hardware-configuration.nix')
           if [[ ${#FILES[@]} -eq 0 ]]; then
             echo "No Nix files found"; exit 0
           fi

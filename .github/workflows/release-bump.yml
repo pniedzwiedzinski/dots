@@ -150,4 +150,3 @@ jobs:
             Before merging:
             - [ ] Read the release notes (backward-incompatible changes): https://nixos.org/manual/nixos/stable/release-notes
             - [ ] All host builds are green
-            - [ ] After merge: deploy `srv2` manually (it has `autoUpgrade` disabled)
