@@ -70,8 +70,8 @@
           port = "3001";
         }
         {
-          name = "grafana";
-          port = "3000";
+          name = "status";
+          port = "8080";
         }
         {
           name = "workspace";
@@ -83,8 +83,11 @@
         }
       ];
     };
-    telemetry.enable = true;
-    grafana.enable = true;
+    status = {
+      enable = true;
+      url = "http://status.srv3.niedzwiedzinski.cyou";
+      secretsFile = "/persist/status.env";
+    };
     cloudflared.enable = true;
     backup.enable = true;
     hermes.enable = true;
@@ -111,8 +114,6 @@
     443
     8123
   ];
-
-  networking.firewall.interfaces."tailscale0".allowedTCPPorts = [ 3000 ];
 
   time.timeZone = "Europe/Warsaw";
   i18n.defaultLocale = "en_US.UTF-8";
