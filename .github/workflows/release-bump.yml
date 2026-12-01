@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 env:
-  MIN_RELEASE_AGE_DAYS: 14
+  MIN_RELEASE_AGE_DAYS: 14 # read by packages/release-bump
 
 jobs:
   bump:
@@ -26,97 +26,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: "Detect release 🔍"
-        id: detect
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-
-          current=$(sed -nE 's#.*github:nixos/nixpkgs/nixos-([0-9]{2}\.[0-9]{2})".*#\1#Ip' flake.nix)
-          if [[ ! "$current" =~ ^[0-9]{2}\.[0-9]{2}$ ]]; then
-            echo "::error file=flake.nix::Cannot find a nixpkgs nixos-YY.MM input URL"
-            exit 1
-          fi
-
-          latest=$(git ls-remote --tags --refs https://github.com/NixOS/nixpkgs \
-            | sed -nE 's#^.*refs/tags/([0-9]{2}\.[0-9]{2})$#\1#p' \
-            | sort -V | tail -n 1)
-          if [[ ! "$latest" =~ ^[0-9]{2}\.[0-9]{2}$ ]]; then
-            echo "::error::Cannot determine the latest nixpkgs release tag"
-            exit 1
-          fi
-
-          echo "Current: $current, latest release: $latest"
-          echo "bump=false" >> "$GITHUB_OUTPUT"
-
-          newest=$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)
-          if [[ "$latest" == "$current" || "$newest" != "$latest" ]]; then
-            echo "Already on the latest release."
-            exit 0
-          fi
-
-          # Release date = tagger date of the annotated tag (commit date otherwise).
-          read -r obj_type obj_sha < <(gh api "repos/NixOS/nixpkgs/git/ref/tags/$latest" \
-            --jq '.object.type + " " + .object.sha')
-          if [[ "$obj_type" == "tag" ]]; then
-            released=$(gh api "repos/NixOS/nixpkgs/git/tags/$obj_sha" --jq '.tagger.date')
-          else
-            released=$(gh api "repos/NixOS/nixpkgs/git/commits/$obj_sha" --jq '.committer.date')
-          fi
-          age_days=$(( ($(date +%s) - $(date -d "$released" +%s)) / 86400 ))
-          echo "Release $latest published $released ($age_days days ago)"
-          if (( age_days < MIN_RELEASE_AGE_DAYS )); then
-            echo "Waiting until the release is $MIN_RELEASE_AGE_DAYS days old."
-            exit 0
-          fi
-
-          if ! git ls-remote --exit-code --heads https://github.com/nix-community/home-manager "release-$latest" > /dev/null; then
-            echo "Waiting for home-manager branch release-$latest."
-            exit 0
-          fi
-
-          # Never overwrite a bump branch that may already contain manual fixes.
-          branch="release-bump/nixos-$latest"
-          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
-            echo "Branch $branch already exists; leaving it untouched."
-            exit 0
-          fi
-
-          {
-            echo "bump=true"
-            echo "current=$current"
-            echo "latest=$latest"
-            echo "branch=$branch"
-          } >> "$GITHUB_OUTPUT"
-
       - name: "Install Nix ❄️"
-        if: steps.detect.outputs.bump == 'true'
         uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
 
-      - name: "Bump flake inputs ⬆️"
-        if: steps.detect.outputs.bump == 'true'
+      # Logic lives in packages/release-bump; runs the same outside GitHub.
+      - name: "Detect release and bump flake inputs ⬆️"
+        id: detect
         env:
-          CURRENT: ${{ steps.detect.outputs.current }}
-          LATEST: ${{ steps.detect.outputs.latest }}
-        run: |
-          set -euo pipefail
-          old="${CURRENT//./\\.}"
-          sed -i -E \
-            -e "s#(github:nixos/nixpkgs/nixos-)${old}\"#\1${LATEST}\"#I" \
-            -e "s#(github:nix-community/home-manager/release-)${old}\"#\1${LATEST}\"#I" \
-            flake.nix
-
-          for pattern in "nixpkgs/nixos-$LATEST\"" "home-manager/release-$LATEST\""; do
-            if ! grep -qiF "$pattern" flake.nix; then
-              echo "::error file=flake.nix::Failed to update input to $pattern"
-              exit 1
-            fi
-          done
-
-          # Re-locks only the inputs whose URL changed.
-          nix flake lock
-          git diff --stat
+          GITHUB_TOKEN: ${{ github.token }}
+        run: RELEASE_BUMP_OUTPUT="$GITHUB_OUTPUT" nix run .#release-bump
 
       - name: "GitHub App token 🔑"
         if: steps.detect.outputs.bump == 'true'
