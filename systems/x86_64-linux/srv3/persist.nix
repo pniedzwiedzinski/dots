@@ -49,21 +49,10 @@
           mode = "0755";
         }
         {
-          directory = "/var/lib/grafana";
-          user = "grafana";
-          group = "grafana";
-          mode = "0700";
-        }
-        {
-          directory = "/var/lib/prometheus2";
-          user = "prometheus";
-          group = "prometheus";
-          mode = "0700";
-        }
-        {
-          directory = "/var/lib/pushgateway";
-          user = "pushgateway";
-          group = "pushgateway";
+          # State of DynamicUser services, e.g. the Gatus status history.
+          directory = "/var/lib/private";
+          user = "root";
+          group = "root";
           mode = "0700";
         }
         "/srv"

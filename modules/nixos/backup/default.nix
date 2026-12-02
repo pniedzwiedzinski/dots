@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
@@ -28,14 +27,14 @@ in
         environment.BORG_RSH = "ssh -i /persist/srv3_borgbase_backup";
         compression = "auto,lzma";
         startAt = "daily";
+        # $exitStatus is set by the NixOS borgbackup module before postHook
+        # runs; $? would always be 0 here.
         postHook = ''
-          status=$?
-          success=0
-          if [ $status -eq 0 ]; then success=1; fi
-          cat <<EOF | ${pkgs.curl}/bin/curl --data-binary @- http://localhost:9091/metrics/job/backup_borg/instance/srv3_borgbase
-          job_executed_successful{job="backup_borg"} $success
-          backup_last_success_time{job="backup_borg"} $(date +%s)
-          EOF
+          if [[ $exitStatus -eq 0 ]]; then
+            ${config.dots.status.pushCommand} backups_${config.networking.hostName}-borgbase true || true
+          else
+            ${config.dots.status.pushCommand} backups_${config.networking.hostName}-borgbase false "borg exited with $exitStatus" || true
+          fi
         '';
       };
 
@@ -66,14 +65,14 @@ in
         environment.BORG_RSH = "ssh -i /persist/srv3_backup_ssh_key";
         compression = "auto,lzma";
         startAt = "daily";
+        # $exitStatus is set by the NixOS borgbackup module before postHook
+        # runs; $? would always be 0 here.
         postHook = ''
-          status=$?
-          success=0
-          if [ $status -eq 0 ]; then success=1; fi
-          cat <<EOF | ${pkgs.curl}/bin/curl --data-binary @- http://localhost:9091/metrics/job/backup_borg/instance/srv3_backup
-          job_executed_successful{job="backup_borg"} $success
-          backup_last_success_time{job="backup_borg"} $(date +%s)
-          EOF
+          if [[ $exitStatus -eq 0 ]]; then
+            ${config.dots.status.pushCommand} backups_${config.networking.hostName}-backup true || true
+          else
+            ${config.dots.status.pushCommand} backups_${config.networking.hostName}-backup false "borg exited with $exitStatus" || true
+          fi
         '';
       };
     };

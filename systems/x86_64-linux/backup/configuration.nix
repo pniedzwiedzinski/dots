@@ -12,6 +12,7 @@
 
   dots = {
     nixGc.enable = true;
+    status.enable = true;
     remoteLogging = {
       enable = true;
       mode = "server";
