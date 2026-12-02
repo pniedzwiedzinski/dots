@@ -77,7 +77,7 @@
 
   boot.initrd.postDeviceCommands = lib.mkAfter ''
     mkdir /mnt
-    mount -o subvol=/ /dev/sda3 /mnt
+    mount -o subvol=/ /dev/disk/by-label/nixos /mnt
 
     echo "Archive old root"
     if [[ -e /mnt/root ]]; then
