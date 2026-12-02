@@ -13,7 +13,7 @@
     ./git-server.nix
   ];
 
-  disko.devices.disk.main.device = "/dev/sda";
+  disko.devices.disk.main.device = "/dev/disk/by-id/ata-SAMSUNG_MZMTD128HAFV-000_S15MNEBD129096";
 
   srv = {
     enable = true;
@@ -87,7 +87,7 @@
     grafana.enable = true;
     cloudflared.enable = true;
     backup.enable = true;
-    hermes.enable = true;
+    hermes.enable = false;
   };
 
   services.openssh = {
