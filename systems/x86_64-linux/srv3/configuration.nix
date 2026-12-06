@@ -27,12 +27,6 @@
       users = [ "pn" ];
     };
     watchdog.enable = true;
-    # Passively cooled; the case fan (nct6775 pwm1) runs only if the CPU
-    # reaches 80°C, i.e. on a cooling failure.
-    fanControl = {
-      enable = true;
-      channel = 1;
-    };
     preSwitchSnapshot.enable = true;
     remoteLogging.enable = true;
     nixGc.enable = true;
@@ -97,6 +91,23 @@
     cloudflared.enable = true;
     backup.enable = true;
     hermes.enable = false;
+  };
+
+  # Passively cooled: the case fan stays off below 75°C and only spins up on
+  # a cooling failure. DEVNAME makes fancontrol refuse to start (fan back on
+  # firmware control) if hwmon numbering ever changes.
+  hardware.fancontrol = {
+    enable = true;
+    config = ''
+      INTERVAL=10
+      DEVNAME=hwmon0=coretemp hwmon1=nct6793
+      FCTEMPS=hwmon1/pwm1=hwmon0/temp1_input
+      MINTEMP=hwmon1/pwm1=75
+      MAXTEMP=hwmon1/pwm1=85
+      MINSTART=hwmon1/pwm1=150
+      MINSTOP=hwmon1/pwm1=0
+      MINPWM=hwmon1/pwm1=0
+    '';
   };
 
   services.openssh = {

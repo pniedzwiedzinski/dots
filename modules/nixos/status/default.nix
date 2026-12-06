@@ -1,7 +1,6 @@
 # Homelab status pages and alerts with Gatus.
 #
-# Every srv host reports its own health (failed units, full disks, ZFS,
-# problems other modules write to `problemsDir`),
+# Every srv host reports its own health (failed units, full disks, ZFS),
 # autoUpgrade runs (and whether they produced a new generation) and backup
 # results to all status hosts; status hosts (dots.status.enable) also
 # check every host and srv3's web services. Each problem is alerted to ntfy by
@@ -233,11 +232,6 @@ let
         fi
       done < <(df --output=pcent,target -x tmpfs -x devtmpfs -x overlay -x squashfs -x efivarfs | tail -n +2)
 
-      # One problem per file, written by other services (e.g. fan-control).
-      for file in ${cfg.problemsDir}/*; do
-        [[ -f "$file" ]] && problems+=("$(head -n 1 "$file")")
-      done
-
       ${lib.optionalString config.boot.zfs.enabled ''
         while read -r pool health; do
           if [[ "$health" != ONLINE ]]; then
@@ -260,16 +254,6 @@ in
     enable = lib.mkEnableOption "the Gatus status page on this host";
 
     reporting.enable = lib.mkEnableOption "reporting this host's health to the status hosts";
-
-    problemsDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/run/dots-status/problems";
-      description = ''
-        Directory where other services report problems: each file holds a
-        one-line message and is included in the host's health report while
-        it exists.
-      '';
-    };
 
     secretsFile = lib.mkOption {
       type = lib.types.str;
