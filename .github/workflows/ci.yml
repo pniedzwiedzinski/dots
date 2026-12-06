@@ -36,6 +36,7 @@ jobs:
   build-hosts:
     name: "Build ${{ matrix.host }}"
     runs-on: ubuntu-latest
+    environment: build # holds the App and Cachix secrets
     strategy:
       fail-fast: false
       matrix:
