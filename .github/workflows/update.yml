@@ -12,7 +12,7 @@ jobs:
   lockfile:
     name: "Update flake.lock"
     runs-on: ubuntu-latest
-    environment: build # holds the App and Cachix secrets
+    environment: build # holds the GitHub App secrets
     steps:
       # PRs opened with GITHUB_TOKEN do not trigger other workflows, so CI
       # would never run on them. A GitHub App token does trigger CI.

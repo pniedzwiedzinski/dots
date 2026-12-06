@@ -36,7 +36,6 @@ jobs:
   build-hosts:
     name: "Build ${{ matrix.host }}"
     runs-on: ubuntu-latest
-    environment: build # holds the App and Cachix secrets
     strategy:
       fail-fast: false
       matrix:
@@ -53,13 +52,6 @@ jobs:
         with:
           extra_nix_config: |
             accept-flake-config = true
-
-      - name: "Cachix ⚡"
-        uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
-        with:
-          name: pn
-          # Empty for Dependabot PRs: the cache is then read-only.
-          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
 
       # Logic lives in packages/build-hosts; runs the same outside GitHub.
       - name: "Build ${{ matrix.host }} 🔧"
