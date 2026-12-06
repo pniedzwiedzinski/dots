@@ -93,6 +93,23 @@
     hermes.enable = false;
   };
 
+  # Passively cooled: the case fan stays off below 75°C and only spins up on
+  # a cooling failure. DEVNAME makes fancontrol refuse to start (fan back on
+  # firmware control) if hwmon numbering ever changes.
+  hardware.fancontrol = {
+    enable = true;
+    config = ''
+      INTERVAL=10
+      DEVNAME=hwmon0=coretemp hwmon1=nct6793
+      FCTEMPS=hwmon1/pwm1=hwmon0/temp1_input
+      MINTEMP=hwmon1/pwm1=75
+      MAXTEMP=hwmon1/pwm1=85
+      MINSTART=hwmon1/pwm1=150
+      MINSTOP=hwmon1/pwm1=0
+      MINPWM=hwmon1/pwm1=0
+    '';
+  };
+
   services.openssh = {
     enable = true;
     ports = lib.mkForce [ 19 ];
