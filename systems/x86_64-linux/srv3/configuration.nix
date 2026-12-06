@@ -100,6 +100,7 @@
     enable = true;
     config = ''
       INTERVAL=10
+      DEVPATH=hwmon0=devices/platform/coretemp.0 hwmon1=devices/platform/nct6775.656
       DEVNAME=hwmon0=coretemp hwmon1=nct6793
       FCTEMPS=hwmon1/pwm1=hwmon0/temp1_input
       MINTEMP=hwmon1/pwm1=75
