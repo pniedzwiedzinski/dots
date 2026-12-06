@@ -27,6 +27,12 @@
       users = [ "pn" ];
     };
     watchdog.enable = true;
+    # Passively cooled; the case fan (nct6775 pwm1) runs only if the CPU
+    # reaches 80°C, i.e. on a cooling failure.
+    fanControl = {
+      enable = true;
+      channel = 1;
+    };
     preSwitchSnapshot.enable = true;
     remoteLogging.enable = true;
     nixGc.enable = true;
